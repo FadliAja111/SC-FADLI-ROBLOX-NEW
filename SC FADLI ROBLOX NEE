@@ -1,0 +1,183 @@
+repeat task.wait() until game:IsLoaded()
+
+local Players = game:GetService("Players")
+local Lighting = game:GetService("Lighting")
+local LocalPlayer = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui", LocalPlayer.PlayerGui)
+gui.Name = "FadliModGUI"
+gui.ResetOnSpawn = false
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0,220,0,200)
+frame.Position = UDim2.new(0.5,-110,0.5,-100)
+frame.BackgroundColor3 = Color3.fromRGB(255,255,255)
+frame.BorderSizePixel = 2
+frame.Active = true
+frame.Draggable = true
+
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.new(1,0,0,30)
+title.BackgroundColor3 = Color3.fromRGB(0,0,255)
+title.Text = "FADLI MOD"
+title.TextColor3 = Color3.new(1,1,1)
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 15
+
+local function makeButton(text,y)
+    local b = Instance.new("TextButton", frame)
+    b.Size = UDim2.new(1,-10,0,30)
+    b.Position = UDim2.new(0,5,0,y)
+    b.Text = text
+    b.Font = Enum.Font.SourceSans
+    b.TextSize = 14
+    b.BackgroundColor3 = Color3.new(1,1,1)
+    return b
+end
+
+local espButton  = makeButton("ESP (OFF)",40)
+local fpsButton  = makeButton("FPS (OFF)",75)
+local openButton = makeButton("CLOSE",120)
+openButton.BackgroundColor3 = Color3.fromRGB(255,0,0)
+openButton.TextColor3 = Color3.new(1,1,1)
+
+local opened = true
+local fullSize = frame.Size
+
+openButton.MouseButton1Click:Connect(function()
+    opened = not opened
+
+    if opened then
+        frame.BackgroundTransparency = 0
+        frame.BorderSizePixel = 2
+        frame.Size = fullSize
+
+        title.Visible = true
+        espButton.Visible = true
+        fpsButton.Visible = true
+
+        openButton.Text = "CLOSE"
+        openButton.BackgroundColor3 = Color3.fromRGB(255,0,0)
+    else
+        frame.BackgroundTransparency = 1
+        frame.BorderSizePixel = 0
+        frame.Size = UDim2.new(0,220,0,30)
+
+        title.Visible = false
+        espButton.Visible = false
+        fpsButton.Visible = false
+
+        openButton.Text = "OPEN"
+        openButton.BackgroundColor3 = Color3.fromRGB(0,200,0)
+    end
+end)
+
+local espEnabled = false
+local espCache = {}
+
+local function addESP(model,color)
+    if espCache[model] then return end
+    local h = Instance.new("Highlight")
+    h.Name = "ESP_HL"
+    h.Adornee = model
+    h.FillColor = color
+    h.OutlineColor = Color3.new(1,1,1)
+    h.FillTransparency = 0.5
+    h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    h.Parent = model
+    espCache[model] = h
+end
+
+local function updateESP()
+    if not espEnabled then return end
+    
+    for _,p in pairs(Players:GetPlayers()) do
+        if p ~= LocalPlayer and p.Character then
+            addESP(p.Character, Color3.fromRGB(0,255,0))
+        end
+    end
+
+    for _,obj in pairs(workspace:GetDescendants()) do
+        if obj:IsA("Model")
+        and obj:FindFirstChild("Humanoid")
+        and not Players:GetPlayerFromCharacter(obj) then
+            addESP(obj, Color3.fromRGB(255,0,0))
+        end
+    end
+end
+
+task.spawn(function()
+    while task.wait(1) do
+        if espEnabled then
+            updateESP()
+        end
+    end
+end)
+
+espButton.MouseButton1Click:Connect(function()
+    espEnabled = not espEnabled
+    espButton.Text = espEnabled and "ESP (ON)" or "ESP (OFF)"
+    espButton.BackgroundColor3 = espEnabled and Color3.new(0,1,0) or Color3.new(1,1,1)
+end)
+
+local fpsEnabled = false
+
+local function applyFPS(obj)
+    if obj:IsA("BasePart") then
+        obj.Material = Enum.Material.Plastic
+        obj.Reflectance = 0
+    elseif obj:IsA("MeshPart") then
+        obj.TextureID = ""
+    elseif obj:IsA("Decal") or obj:IsA("Texture") then
+        obj.Transparency = 1
+    elseif obj:IsA("ParticleEmitter")
+    or obj:IsA("Trail")
+    or obj:IsA("Beam") then
+        obj.Enabled = false
+    end
+end
+
+local function fpsBoost()
+    Lighting.GlobalShadows = false
+    Lighting.FogEnd = 1e10
+    pcall(function()
+        settings().Rendering.QualityLevel = Enum.QualityLevel.Level01
+    end)
+
+    if setfpscap then
+        setfpscap(1000000)
+    end
+
+    for _,v in pairs(workspace:GetDescendants()) do
+        applyFPS(v)
+    end
+end
+
+workspace.DescendantAdded:Connect(function(o)
+    if fpsEnabled then
+        task.wait()
+        applyFPS(o)
+    end
+end)
+
+task.spawn(function()
+    while task.wait(5) do
+        if fpsEnabled then
+            fpsBoost()
+        end
+    end
+end)
+
+fpsButton.MouseButton1Click:Connect(function()
+    fpsEnabled = not fpsEnabled
+    fpsButton.Text = fpsEnabled and "FPS (ON)" or "FPS (OFF)"
+    fpsButton.BackgroundColor3 = fpsEnabled and Color3.new(0,1,0) or Color3.new(1,1,1)
+
+    if fpsEnabled then
+        fpsBoost()
+    else
+        if setfpscap then
+            setfpscap(10000000000)
+        end
+    end
+end)
